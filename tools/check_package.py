@@ -65,6 +65,7 @@ def close_window():
 
 
 def main():
+    socket.setdefaulttimeout(60)   # a hung answer is a failure, not an endless wait
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("exe")
     a = p.parse_args()
@@ -143,6 +144,7 @@ def main():
 
     close_window()
     wait(lambda: first.poll() is not None and not running(), 40, "stops completely")
+    check(not (DATA / "port.txt").exists(), "forgets its old address")
     check(not list(temp.glob("_MEI*")), "leaves no unpacked files behind")
     check(sorted(x.name for x in lab.iterdir()) == ["FileTransferMonitor.exe", "practice", "report", "temp", "window.png"], "writes nothing next to itself")
 

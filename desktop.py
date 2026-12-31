@@ -124,6 +124,7 @@ def main():
         root.mainloop()
     finally:
         app.stop()
+        os.remove(port_file)
         lock.close()
 
 
