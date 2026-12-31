@@ -22,6 +22,7 @@ with sync_playwright() as pw:
         page = browser.new_context(viewport={"width": 1360, "height": 850}, device_scale_factor=1.5, color_scheme=theme).new_page()
         for name, view, click in SHOTS if theme == "light" else [("11-overview-dark", "overview", None)]:
             page.goto(f"{a.url}/#{view}")
+            page.reload()
             page.wait_for_selector("main h1")
             page.wait_for_timeout(800)
             if click:
