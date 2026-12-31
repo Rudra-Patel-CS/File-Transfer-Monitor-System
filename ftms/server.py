@@ -54,7 +54,7 @@ def create_server(app: App):
         if host not in ("127.0.0.1", "localhost"):
             return jsonify(error="This address is not allowed"), 403
         if request.path.startswith("/api/"):
-            sent = request.headers.get("X-Monitor-Token") or (request.args.get("token", "") if request.method == "GET" else "")
+            sent = request.headers.get("X-Monitor-Token", "")
             if not hmac.compare_digest(sent.encode(), app.token.encode()):
                 return jsonify(error="Session expired. Reload the page."), 403
 
@@ -129,7 +129,7 @@ def create_server(app: App):
                         "GROUP BY b,direction", (off, step, start)):
             if 0 <= r["b"] - first < n:
                 buckets[r["b"] - first][r["direction"]] = r["n"]
-        s = reports.build_summary(db, start, now)
+        s = reports.build_summary(db, start, now, chain_age=30)
         s.pop("integrity_failures")
         s["alerts"] = [a for a in s["alerts"] if a["status"] == "open"][:6]
         s["recent"] = db.all("SELECT * FROM events ORDER BY id DESC LIMIT 8")
@@ -256,7 +256,7 @@ def create_server(app: App):
         rows = db.all("SELECT * FROM roots ORDER BY auto,role DESC,label")
         for r in rows:
             r.update(monitor.status.get(r["id"]) or {"state": "stopped", "detail": "Monitoring is off", "files": 0})
-            r["indexed"] = len(engine.children(r["path"]))
+            r["indexed"] = engine.count_children(r["path"])
         return jsonify(locations=rows, roles=ROLES)
 
     @web.post("/api/locations")
@@ -329,7 +329,7 @@ def create_server(app: App):
         r = db.one("SELECT * FROM reports WHERE id=?", (rid,))
         if not r or fmt not in ("pdf", "html", "csv", "json"):
             return jsonify(error="Report not found"), 404
-        return send_from_directory(report_dir, f"{r['base']}.{fmt}", as_attachment=fmt != "pdf")
+        return send_from_directory(report_dir, f"{r['base']}.{fmt}", as_attachment=True)
 
     @web.get("/api/audit")
     def audit():
@@ -387,7 +387,7 @@ def create_server(app: App):
         history = [{"role": h["role"], "content": str(h["content"])[:3000]} for h in d.get("history", [])[-6:]
                    if isinstance(h, dict) and h.get("role") in ("user", "assistant") and h.get("content")]
         now = time.time()
-        s = reports.build_summary(db, now - 7 * 86400, now)
+        s = reports.build_summary(db, now - 7 * 86400, now, chain_age=30)
         words = [w for w in q.replace('"', " ").split() if len(w) > 3 and ("." in w or "_" in w)][:4]
         rows = db.all("SELECT * FROM events ORDER BY id DESC LIMIT 25")
         flagged = db.all("SELECT * FROM events WHERE authorized=0 ORDER BY id DESC LIMIT 20")

@@ -11,6 +11,6 @@ pause
 exit /b
 :fail
 echo.
-echo Setup failed. Install Python 3.9 or newer from python.org, tick "Add python.exe to PATH", and try again.
+echo Setup failed. Install Python 3.10 or newer from python.org, tick "Add python.exe to PATH", and try again.
 pause
 exit /b 1

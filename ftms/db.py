@@ -106,7 +106,16 @@ class Database:
                               (ts, kind, text, prev, self._chain(prev, ts, kind, text)))
             self.conn.commit()
 
-    def verify_audit(self):
+    def verify_audit(self, max_age=0):
+        """Recompute the whole chain. With max_age, a recent result is good enough (dashboard refreshes)."""
+        cached = getattr(self, "_verified", None)
+        if cached and time.monotonic() - cached[0] < max_age:
+            return cached[1]
+        result = self._verify_audit()
+        self._verified = (time.monotonic(), result)
+        return result
+
+    def _verify_audit(self):
         prev, count, expected_id = GENESIS, 0, 1
         with self.lock:
             rows = self.conn.execute("SELECT * FROM audit_log ORDER BY id").fetchall()

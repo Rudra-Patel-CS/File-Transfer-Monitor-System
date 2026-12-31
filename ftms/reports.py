@@ -24,7 +24,7 @@ def stamp(ts):
     return datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def build_summary(db, start, end):
+def build_summary(db, start, end, chain_age=0):
     w, a = "ts>=? AND ts<=?", (start, end)
 
     def counts(sql):
@@ -36,7 +36,7 @@ def build_summary(db, start, end):
                     "CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, ts DESC", a)
     unresolved = [x["severity"] for x in alerts if x["status"] == "open"]
     risk = next((s for s in SEV if s in unresolved), "none")
-    chain = db.verify_audit()
+    chain = db.verify_audit(chain_age)
     return {
         "start": start, "end": end, "period": f"{stamp(start)} to {stamp(end)}",
         "total_events": sum(by_type.values()),

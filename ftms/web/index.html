@@ -1,1 +1,28 @@
-<title>x</title>{{TOKEN}}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="monitor-token" content="{{TOKEN}}">
+<title>File Transfer Monitor</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<aside class="side">
+  <div class="brand"><img src="/static/icon.svg" alt="" width="28" height="28"><span>File Transfer<br>Monitor</span></div>
+  <nav id="nav" aria-label="Main"></nav>
+  <div class="power">
+    <button id="power" class="switch" role="switch" aria-checked="false"><i></i></button>
+    <span id="power-text">Connecting</span>
+  </div>
+</aside>
+<main id="main" tabindex="-1"></main>
+<dialog id="drawer" class="drawer" aria-label="Details"></dialog>
+<dialog id="modal" class="modal"></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="tip" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

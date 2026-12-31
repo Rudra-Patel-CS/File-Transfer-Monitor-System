@@ -29,7 +29,7 @@ SETTLE = 1.0            # a file must be quiet this long before it is hashed
 TEMP_SETTLE = 3.0
 MOVE_WINDOW = 3.0       # how long a delete waits for a matching create
 MOVE_WINDOW_MAX = 20.0  # ... while other files are still being written
-UPGRADE_WINDOW = 30.0   # a delete this soon after a copy makes the copy a move
+UPGRADE_WINDOW = 15.0   # a delete this soon after a copy makes the copy a move
 RETRY_LIMIT = 900.0     # give up on a file that stays locked
 MERGE_WINDOW = 60.0     # alerts of one group within this time are merged
 
@@ -157,8 +157,12 @@ class Engine:
         return self.db.one("SELECT * FROM file_index WHERE key=?", (pf.key(path),))
 
     def children(self, path):
-        prefix = pf.key(path) + os.sep
+        prefix = pf.key(path).rstrip(os.sep) + os.sep
         return self.db.all("SELECT * FROM file_index WHERE key>=? AND key<?", (prefix, prefix + "\U0010ffff"))
+
+    def count_children(self, path):
+        prefix = pf.key(path).rstrip(os.sep) + os.sep
+        return self.db.scalar("SELECT COUNT(*) FROM file_index WHERE key>=? AND key<?", (prefix, prefix + "\U0010ffff"))
 
     def put_index(self, path, size, mtime, sha, md5, tainted=False, sens_reason=None, baseline=None):
         """Store a file. `baseline` is (sha, ts) to carry an existing trusted hash along."""
@@ -415,7 +419,7 @@ class Engine:
         moved = op in ("MOVE", "RENAME")
         self.put_index(dst, size, mtime, sha, md5, tainted, why,
                        (src["baseline_sha256"], src["baseline_ts"]) if moved and sha else None)
-        if op == "COPY":
+        if op == "COPY" and integrity != "MISMATCH":
             self.recent_copies.setdefault(src["key"], []).append((eid, time.time()))
         return eid
 
@@ -511,7 +515,9 @@ class Engine:
             aid = self.db.insert("alerts", {"ts": now, "last_ts": now, "rule": a["rule"], "severity": a["severity"],
                                             "title": title, "detail": a["detail"], "grp": a["grp"], "count": count})
             self.db.audit("alert", {"id": aid, "severity": a["severity"], "title": title, "detail": a["detail"]})
-        self.db.execute("INSERT OR IGNORE INTO alert_events VALUES(?,?)", (aid, ev["id"]))
+        # A new bulk alert also covers the files that led up to the limit.
+        for eid in (a["event_ids"] if bulk and not prev else [ev["id"]]):
+            self.db.execute("INSERT OR IGNORE INTO alert_events VALUES(?,?)", (aid, eid))
         return aid
 
     # --- access monitoring -------------------------------------------------------------

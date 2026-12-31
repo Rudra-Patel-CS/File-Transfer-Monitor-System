@@ -196,15 +196,15 @@ class Policy:
         window, threshold = self.settings["bulk_window"], self.settings["bulk_threshold"]
         where = self._bulk_root(ev["dst"] if group == "transfer" else (ev["src"] or ev["dst"]))
         q = self._bulk.setdefault((group, where), deque())
-        q.append(ev["ts"])
-        while q and q[0] < ev["ts"] - window:
+        q.append((ev["ts"], ev.get("id")))
+        while q and q[0][0] < ev["ts"] - window:
             q.popleft()
         if len(q) < threshold:
             return []
         if group == "transfer":
-            first = q[0]
+            first = q[0][0]
             known = self.db.scalar("SELECT 1 FROM events WHERE ts<? AND dst>=? AND dst<? LIMIT 1",
-                                   (first, where + os.sep, where + os.sep + "\U0010ffff"))
+                                   (first, where.rstrip(os.sep) + os.sep, where.rstrip(os.sep) + os.sep + "\U0010ffff"))
             title = f"Suspicious movement: {{n}} files transferred to {'' if known else 'unknown '}directory"
             detail = (f"{where} received them within {window} seconds."
                       + ("" if known else " No earlier transfer to this directory is on record."))
@@ -216,7 +216,7 @@ class Policy:
             title, severity = "Mass modification: {n} files changed", "critical"
             detail = f"Files under {where} changed within {window} seconds. Ransomware behaves this way."
         return [{"rule": f"bulk_{group}", "severity": severity, "title": title, "detail": detail,
-                 "grp": f"bulk_{group}|{where}", "count": len(q)}]
+                 "grp": f"bulk_{group}|{where}", "count": len(q), "event_ids": [i for _, i in q if i]}]
 
     def _bulk_root(self, path):
         """Group a burst by the top folder under its monitored location, so subfolders count together."""

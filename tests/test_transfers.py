@@ -268,6 +268,7 @@ def test_bulk_transfer(lab):
     assert len(lab.events("COPY")) == 30
     a = one(lab.alerts("bulk_transfer"))
     assert a["title"] == "Suspicious movement: 30 files transferred to unknown directory" and a["count"] == 30
+    assert lab.db.scalar("SELECT COUNT(*) FROM alert_events WHERE alert_id=?", (a["id"],)) == 30
 
 
 def test_similar_alerts_are_merged(lab):

@@ -8,8 +8,8 @@ import sys
 import threading
 import webbrowser
 
-if sys.version_info < (3, 9):
-    sys.exit("Python 3.9 or newer is needed.")
+if sys.version_info < (3, 10):
+    sys.exit("Python 3.10 or newer is needed.")
 try:
     from waitress import create_server as serve
     from ftms.server import App, create_server
