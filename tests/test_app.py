@@ -193,3 +193,17 @@ def test_windows_mapped_share_is_a_network_drive(tmp_path):
         assert any(v["path"] == "Q:\\" and v["role"] == "network" for v in pf.list_volumes())
     finally:
         subprocess.run(["net", "use", "Q:", "/delete", "/y"], capture_output=True)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows only")
+def test_windows_credential_manager_keeps_the_key(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setattr(ai_module, "SERVICE", "FileMonitorTest")
+    store = ai_module.KeyStore()
+    assert store._ring, "Credential Manager was not used"
+    store.set("gsk_test_key_000000000000")
+    try:
+        assert ai_module.KeyStore().get() == "gsk_test_key_000000000000"
+    finally:
+        store.clear()
+    assert ai_module.KeyStore().get() is None
