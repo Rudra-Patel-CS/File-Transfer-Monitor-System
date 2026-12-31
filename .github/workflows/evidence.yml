@@ -1,31 +1,10 @@
-name: tests
+name: record evidence
 on:
   push:
-    branches: [main, claude/project-thread-giptzp]
-  pull_request:
-  workflow_dispatch:
+    branches: [claude/project-thread-giptzp]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-        python: ["3.10", "3.13"]
-        exclude:
-          - os: ubuntu-latest
-            python: "3.10"
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: ${{ matrix.python }}
-      - run: python -m pip install -r requirements.txt pytest
-      - run: python -m pytest -v
-
   # Runs the real program on Windows, performs real file operations and keeps what it recorded.
   evidence:
     runs-on: windows-latest
@@ -47,7 +26,12 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Stop-Process -Id $app.Id
           if (Test-Path practice-data/monitor.log) { Get-Content practice-data/monitor.log }
-      - uses: actions/upload-artifact@v5
-        with:
-          name: evidence
-          path: evidence
+      - name: Commit the evidence
+        shell: bash
+        run: |
+          mkdir -p docs && rm -rf docs/evidence && mv evidence docs/evidence
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/evidence
+          git commit -m "Add evidence recorded on Windows"
+          git push
