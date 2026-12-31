@@ -6,7 +6,17 @@ Watches folders, USB drives, network shares and cloud-synced folders on your PC.
 
 ![Map of where files went, with red lines for the ones to check](docs/evidence/screenshots/01-map.png)
 
-## Start it on Windows
+## Use it on Windows
+
+1. **[Download FileTransferMonitor.exe](https://github.com/Rudra-Patel-CS/File-Transfer-Monitor-System/releases/latest/download/FileTransferMonitor.exe)**. Nothing else has to be installed.
+2. Double-click it. The first start can take a few seconds, then the dashboard opens in your browser.
+3. Keep the small window open or minimized. Closing it stops the monitor.
+
+The file is not signed, so Windows may say it protected your PC. If you downloaded it from the link above and trust it, choose **More info**, then **Run anyway**. On a Windows 11 PC with Smart App Control turned on, unsigned programs are blocked and there is no such button. Use the source code there instead.
+
+History and settings are kept in `%LOCALAPPDATA%\FileTransferMonitor`, so they survive restarts and new versions. To remove the program, delete the file and that folder.
+
+## Run it from the source code
 
 1. Install [Python 3.10 or newer](https://www.python.org/downloads/) and tick **Add python.exe to PATH**.
 2. Get the code:
@@ -14,7 +24,7 @@ Watches folders, USB drives, network shares and cloud-synced folders on your PC.
    git clone https://github.com/Rudra-Patel-CS/File-Transfer-Monitor-System.git
    cd File-Transfer-Monitor-System
    ```
-3. Double-click `start.bat`. The first start installs the packages, then the dashboard opens at http://127.0.0.1:8765.
+3. Double-click `start.bat`. The first start installs the packages, then the dashboard opens at http://127.0.0.1:8765. This version keeps its history in the `data` folder next to it.
 
 On Linux or macOS run `./start.sh`.
 
@@ -93,6 +103,15 @@ GitHub Pages serves the `docs` folder. The demo uses the same dashboard files as
 ```
 
 The tests do real file operations. GitHub runs them on Windows and Linux for every change.
+
+## Make the Windows program
+
+GitHub builds `FileTransferMonitor.exe` for every change and uses it like a new user would, without Python on its path. To publish a new download, raise the version in `ftms/__init__.py` and push to `main`. To build it yourself:
+
+```
+.venv\Scripts\python -m pip install pyinstaller pillow
+.venv\Scripts\python -m PyInstaller packaging/app.spec
+```
 
 ## Project documents
 

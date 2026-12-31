@@ -1,5 +1,5 @@
 /* Only for the public demo. The rest of the look comes from the real dashboard's style.css. */
 .demo-bar{display:flex;flex-wrap:wrap;gap:2px 20px;align-items:baseline;justify-content:space-between;padding:9px 20px 6px;background:var(--sign);color:var(--sign-ink);font-size:15px}
-.demo-bar a{color:var(--yellow);white-space:nowrap}
+.demo-bar a{color:var(--yellow);white-space:nowrap}.demo-bar a+a{margin-left:18px}
 .diagram{display:block;width:100%;max-width:900px;height:auto;background:#fff}
 @media(max-width:700px){.demo-bar{padding:8px 14px 5px;font-size:14px}}

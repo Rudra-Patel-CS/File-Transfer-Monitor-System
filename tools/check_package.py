@@ -34,8 +34,6 @@ user32 = ctypes.WinDLL("user32")
 user32.FindWindowW.restype = wintypes.HWND
 user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 
 
 def check(ok, text):
@@ -134,12 +132,8 @@ def main():
     wait(lambda: again.poll() is not None, 60, "a second double-click closes again")
     check(again.returncode == 0 and len(running()) == count, "and leaves one monitor running")
 
-    user32.SetForegroundWindow(window)
-    time.sleep(2.5)
-    r = wintypes.RECT()
-    user32.GetWindowRect(window, ctypes.byref(r))
     shot = lab / "window.png"
-    ImageGrab.grab((r.left, r.top, r.right, r.bottom)).save(shot)
+    ImageGrab.grab(window=window).save(shot)
     print("WINDOW-PNG " + base64.b64encode(shot.read_bytes()).decode())
 
     close_window()

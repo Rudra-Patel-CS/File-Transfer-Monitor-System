@@ -1,12 +1,13 @@
 "use strict";
 /* Public demo. Loaded before the real dashboard code (app.js, copied unchanged) and answers its API calls from
    recorded data, so there is no server, nothing is monitored and nothing a visitor does is sent anywhere. */
-window.FTMS_DEMO = { menu: [["about", "About this project", "file"]] };
+window.FTMS_DEMO = { menu: [["get", "Get the program", "downloads"], ["about", "About this project", "file"]] };
 (() => {
   const REPO = "https://github.com/Rudra-Patel-CS/File-Transfer-Monitor-System";
+  const PROGRAM = REPO + "/releases/latest/download/FileTransferMonitor.exe";
   const realFetch = window.fetch.bind(window);
   const pageReady = new Promise(r => document.addEventListener("DOMContentLoaded", r));
-  const loaded = realFetch("demo/data.json?v=2").then(r => { if (!r.ok) throw new Error(); return r.json(); });
+  const loaded = realFetch("demo/data.json?v=3").then(r => { if (!r.ok) throw new Error(); return r.json(); });
   loaded.catch(() => {});
   let edits = 0;
   const byNewest = (a, b) => b.id - a.id;
@@ -37,7 +38,7 @@ window.FTMS_DEMO = { menu: [["about", "About this project", "file"]] };
     const path = url.pathname.slice(5), q = url.searchParams, id = +path.split("/")[1];
     if (options.method === "POST") {
       const a = /^alerts\/\d+$/.test(path) && d.alerts.find(x => x.id === id);
-      if (!a) return json({ error: "This is a recorded demo. Install the program to use this." }, 400);
+      if (!a) return json({ error: "This is a recorded demo. Get the program to use this on your own PC." }, 400);
       Object.assign(a, JSON.parse(options.body)); edits++;
       return json({ ok: true });
     }
@@ -75,6 +76,18 @@ window.FTMS_DEMO = { menu: [["about", "About this project", "file"]] };
       h("section", { class: "rule" }, h("h2", {}, "Switched off in this demo"), h("p", {}, "The AI assistant runs on each person’s own Groq account, and this public page never asks for a key. With it connected, the program can:"),
         h("ul", { class: "todo" }, ["answer questions such as “Did any sensitive file leave this PC?”", "explain an alert and suggest what to check", "write the summary of a report", "suggest words that mark a file as sensitive"].map(t => h("li", {}, t))),
         h("p", {}, "It is sent file names, folders and event details, never the contents of files."))];
+    VIEWS.get = async () => [head("downloads", "Get the program", "One file (26 MB) for Windows 10 and 11. Nothing else to install."),
+      h("section", { class: "rule" }, h("a", { class: "btn yellow", href: PROGRAM }, icon("downloads"), "Download for Windows"),
+        h("ol", { class: "todo" },
+          h("li", {}, "Open the downloaded file, FileTransferMonitor.exe. The first start can take a few seconds."),
+          h("li", {}, "If Windows says it protected your PC, choose More info, then Run anyway. The reason is explained below."),
+          h("li", {}, "The dashboard opens in your browser. Press “Start a practice run” to see an alert, then choose the folders to watch."),
+          h("li", {}, "Keep the small window open or minimized. To stop the monitor, close it.")),
+        h("p", { class: "soft" }, "On a phone? Open this page on a Windows PC instead. The program does not run on phones or Macs.")),
+      h("section", { class: "rule" }, h("h2", {}, "Why does Windows warn me?"), h("p", {}, "Windows warns about programs that do not carry a paid signing certificate, and this student project has none. Your browser may also ask whether to keep the file. Continue only if you got the file from this page and trust it. The ", link(REPO, "source code", ""), " is public."),
+        h("p", {}, "Some Windows 11 PCs have Smart App Control turned on. It blocks unsigned programs and offers no Run anyway button. On a work or school PC, ask the person who looks after it.")),
+      h("section", { class: "rule" }, h("h2", {}, "What stays on your PC"), h("p", {}, "The program watches only the PC it runs on. Your history and settings stay there, and nobody else can see them. The AI assistant is optional and uses your own Groq key."),
+        h("p", {}, "To remove it, close it and delete the file. To remove the history too, delete the FileTransferMonitor folder: paste %LOCALAPPDATA% into the File Explorer address bar to find it."))];
     VIEWS.about = async () => [head("file", "About this project", "Secure File Transfer Monitoring System"),
       h("section", { class: "rule" }, h("p", {}, "A program for Windows that watches folders, USB drives, shared network folders and cloud folders. It records every copy, move, change and delete, compares each file’s fingerprint before and after, and tells you when a sensitive file goes somewhere it should not."),
         h("div", { class: "row" }, link("Project-Documentation.pdf", "Documentation (PDF)", "btn primary"), link("Presentation.pptx", "Presentation"), link("evidence/sample-audit-report.pdf", "Sample report"), link(REPO, "Source code"))),
@@ -86,6 +99,6 @@ window.FTMS_DEMO = { menu: [["about", "About this project", "file"]] };
       h("section", { class: "rule" }, h("h2", {}, "Where this data comes from"), h("p", {}, "The program ran on a Windows test PC while a script copied, moved, changed and deleted real files in practice folders. The files were made up for the test. Folders stood in for the USB drive, the network share and the cloud folder."),
         h("p", {}, "You can finish alerts here to try it. That stays in your browser and resets when you reload.")),
       h("section", { class: "rule" }, h("h2", {}, "How it works inside"), h("a", { href: "diagrams/architecture.png", target: "_blank" }, h("img", { class: "diagram", src: "diagrams/architecture.png", alt: "Architecture diagram of the monitoring program. Opens full size.", loading: "lazy" }))),
-      h("section", { class: "rule" }, h("h2", {}, "Use it on your own PC"), h("p", {}, "Monitoring works only on the computer where the program is installed. The ", link(REPO + "#readme", "setup steps", ""), " are on GitHub."))];
+      h("section", { class: "rule" }, h("h2", {}, "Use it on your own PC"), h("p", {}, "It is one file for Windows, with nothing else to install."), h("a", { class: "btn primary", href: "#get" }, "Get the program"))];
   });
 })();
