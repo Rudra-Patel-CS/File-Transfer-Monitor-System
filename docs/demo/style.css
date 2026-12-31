@@ -200,7 +200,7 @@ dialog>header h2{overflow-wrap:anywhere}dialog>header .btn{background:none;color
 .veil{position:fixed;inset:0;z-index:30}.hole{position:fixed;box-shadow:0 0 0 200vmax rgba(10,14,18,.62);outline:4px solid var(--yellow);transition:left .25s,top .25s,width .25s,height .25s}
 .pop{position:fixed;width:min(380px,calc(100vw - 24px));background:var(--panel);color:var(--ink);padding:20px 22px;display:grid;gap:10px;border-top:8px solid var(--yellow)}
 
-@media(max-width:1180px){.top{gap:8px;padding:0 12px}.top a[data-v],.more{padding:0 9px}.tools>div{display:none}.brand span{display:none}.brand{width:auto}.map{column-gap:130px;grid-template-columns:minmax(120px,160px) minmax(0,1fr) minmax(170px,210px)}}
+@media(max-width:1270px){.top{gap:8px;padding:0 12px}.top a[data-v],.more{padding:0 9px}.tools>div{display:none}.brand span{display:none}.brand{width:auto}.map{column-gap:130px;grid-template-columns:minmax(120px,160px) minmax(0,1fr) minmax(170px,210px)}}
 @media(max-width:1060px){
   .map{display:block;padding:0}.map .lines,.map .chips,.map .in{display:none}.column,.column.pc{padding:0;border:0;margin-bottom:16px}.column>h3,.column.pc>h3{position:static}
   .mapbox>.between{order:-3}.mapbox>.replay{order:-2}.strips{display:block;order:-1}.strips .now{background:var(--blue-wash);box-shadow:-10px 0 var(--blue-wash),10px 0 var(--blue-wash)}.strips .bad.now{background:var(--red-wash);box-shadow:-10px 0 var(--red-wash),10px 0 var(--red-wash)}.station{min-height:0!important}

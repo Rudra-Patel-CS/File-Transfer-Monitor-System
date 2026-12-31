@@ -120,7 +120,7 @@ def main():
     alert = api("practice", {"on": True})
     check(alert["event"] and alert["alert"], "practice run catches the copy to the pretend USB drive")
     api("practice", {"on": False})
-    subprocess.run([sys.executable, str(Path(__file__).with_name("exercise.py")), "--url", api.base, "--folder", str(lab / "practice"),
+    subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).with_name("exercise.py")), "--url", api.base, "--folder", str(lab / "practice"),
                     "--bulk", "60", "--save", str(lab / "report")], check=True)
     total = api("events?limit=500")
     kinds = {e["type"] for e in total["events"]}
