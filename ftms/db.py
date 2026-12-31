@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS events(
   pre_sha256 TEXT, post_sha256 TEXT, pre_md5 TEXT, post_md5 TEXT, integrity TEXT, basis TEXT, origin TEXT);
 CREATE INDEX IF NOT EXISTS ix_events_ts ON events(ts);
 CREATE INDEX IF NOT EXISTS ix_events_dst ON events(dst);
+CREATE INDEX IF NOT EXISTS ix_events_src ON events(src);
 CREATE TABLE IF NOT EXISTS alerts(
   id INTEGER PRIMARY KEY, ts REAL NOT NULL, last_ts REAL NOT NULL, rule TEXT NOT NULL, severity TEXT NOT NULL,
   title TEXT NOT NULL, detail TEXT NOT NULL, grp TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 1,

@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from ftms import __version__  # noqa: E402
+from ftms import __version__, journeys  # noqa: E402
 from ftms.policy import DEFAULTS  # noqa: E402
 
 OUT = ROOT / "docs" / "demo"
@@ -22,7 +22,7 @@ def recorded():
     """The dashboard's data, taken from the JSON audit report. The report leaves out a few links between records
     (which events belong to an alert, the list of sensitive files), and those are worked out again here."""
     report = json.loads((ROOT / "docs/evidence/sample-audit-report.json").read_text(encoding="utf-8"))
-    s, events = report["summary"], report["events"]
+    s, events = report["summary"], sorted(report["events"], key=lambda e: e["id"])
 
     def find(folder, name, kind=None):
         path = BASE + folder + "\\" + name
@@ -57,10 +57,22 @@ def recorded():
     # File counts as shown on the Locations page during the recording (docs/evidence/screenshots/07-locations.png).
     held = {"Approved archive": 3, "Finance": 2, "Projects": 201, "USB drive": 201, "Team share": 1, "Downloads": 1, "Cloud sync": 1}
     places = {p["label"]: p for p in s["locations"]}
+    places = [{**places[n], "id": i, "auto": 0, "state": "watching", "indexed": c} for i, (n, c) in enumerate(held.items(), 1)]
+    # The map and the routes come from the same code the program uses.
+    alerts_of = {}
+    for a in alerts:
+        if a["severity"] != "low":
+            for i in a["event_ids"]:
+                alerts_of.setdefault(i, []).append(a["id"])
+
+    def lookup(paths):
+        return [e for e in events if e["src"] in paths or e["dst"] in paths]
     return {
+        "map": journeys.build_map(events, places, alerts_of),
+        "routes": {e["id"]: [x["id"] for x in journeys.journey(e, lookup)] for e in events},
         "version": __version__, "now": s["end"], "chain": s["audit_chain"], "events": events, "alerts": alerts, "checks": checks,
         "files": [{"path": p, "sha256": now, "baseline_sha256": first or now, "sens_reason": why} for p, now, first, why in files],
-        "locations": [{**places[n], "id": i, "auto": 0, "state": "watching", "indexed": c} for i, (n, c) in enumerate(held.items(), 1)],
+        "locations": places,
         "policy": {**DEFAULTS, "sensitive_dirs": [FINANCE], "approved_destinations": [BASE + "Approved archive"]},
         "report": {"id": 1, "ts": s["end"], "title": s["period"], "base": "sample-audit-report", "ai": 0},
     }
@@ -69,11 +81,14 @@ def recorded():
 def build():
     """Every generated file and its text."""
     files = {n: (ROOT / "ftms/web" / n).read_text(encoding="utf-8") for n in ("app.js", "style.css", "icon.svg")}
+    files["fonts/OFL.txt"] = (ROOT / "ftms/web/fonts/OFL.txt").read_text(encoding="utf-8")
     files["data.json"] = json.dumps(recorded(), separators=(",", ":")) + "\n"
     return files
 
 
 if __name__ == "__main__":
+    (OUT / "fonts").mkdir(parents=True, exist_ok=True)
+    (OUT / "fonts/overpass.woff2").write_bytes((ROOT / "ftms/web/fonts/overpass.woff2").read_bytes())
     for name, text in build().items():
         (OUT / name).write_text(text, encoding="utf-8", newline="\n")
         print("docs/demo/" + name)

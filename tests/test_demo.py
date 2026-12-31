@@ -14,4 +14,5 @@ def test_demo_is_up_to_date():
 def test_demo_numbers_match_the_report():
     d = build_demo.recorded()
     assert len(d["events"]) == 209 and len(d["alerts"]) == 8 and len(d["checks"]) == 207
+    assert d["map"]["total"] == 209 and d["map"]["left"] == {"usb": 201, "network": 1, "cloud": 1}
     assert sum(p["indexed"] for p in d["locations"]) == 410

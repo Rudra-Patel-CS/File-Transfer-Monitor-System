@@ -9,12 +9,13 @@ from pathlib import Path
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 
-from . import __version__, platforms as pf, reports
+from . import __version__, journeys, platforms as pf, reports
 from .ai import AIError, Assistant
 from .db import Database
 from .engine import Engine
 from .monitor import ROLES, Monitor
 from .policy import DEFAULTS, Policy
+from .practice import Practice
 
 WEB = Path(__file__).parent / "web"
 log = logging.getLogger("ftms.server")
@@ -29,6 +30,7 @@ class App:
         self.engine = Engine(self.db, Policy(self.db), self.data_dir)
         self.monitor = Monitor(self.db, self.engine)
         self.ai = Assistant(self.db)
+        self.practice = Practice(self.db, self.monitor)
         self.token = secrets.token_urlsafe(32)
 
     def start(self):
@@ -102,7 +104,7 @@ def create_server(app: App):
     # --- overview -------------------------------------------------------------------
     @web.get("/api/status")
     def status():
-        latest = db.one("SELECT id,title,severity,detail,count FROM alerts ORDER BY id DESC LIMIT 1")
+        latest = db.one("SELECT id,rule,ts,title,severity,detail,count FROM alerts ORDER BY id DESC LIMIT 1")
         return jsonify(running=monitor.running, version=__version__, user=pf.session_user(), windows=pf.WINDOWS,
                        open_alerts=db.scalar("SELECT COUNT(*) FROM alerts WHERE status='open'"),
                        critical=db.scalar("SELECT COUNT(*) FROM alerts WHERE status='open' AND severity='critical'"),
@@ -137,6 +139,34 @@ def create_server(app: App):
         s["indexed_sensitive"] = db.scalar("SELECT COUNT(*) FROM file_index WHERE sensitive=1")
         return jsonify(buckets=buckets, step=step, **s)
 
+    def places():
+        rows = db.all("SELECT id,path,label,role,auto FROM roots WHERE enabled=1 ORDER BY auto,id")
+        for r in rows:
+            r["state"] = (monitor.status.get(r["id"]) or {"state": "stopped"})["state"]
+            r["indexed"] = engine.count_children(r["path"])
+        return rows
+
+    @web.get("/api/map")
+    def file_map():
+        hours = min(max(request.args.get("hours", 24, int), 1), 24 * 366)
+        start = time.time() - hours * 3600
+        events = db.all("SELECT id,ts,type,name,src,dst,zone_src,zone_dst,direction,sensitive,authorized,integrity FROM events "
+                        "WHERE ts>=? ORDER BY id DESC LIMIT 50000", (start,))[::-1]
+        alerts_of = {}
+        for r in db.all("SELECT x.event_id e,x.alert_id a FROM alert_events x JOIN alerts a ON a.id=x.alert_id "
+                        "WHERE a.status='open' AND a.severity<>'low'"):
+            alerts_of.setdefault(r["e"], []).append(r["a"])
+        spots = places()
+        return jsonify(places=spots, chain=db.verify_audit(30), practice=app.practice.active(),
+                       **journeys.build_map(events, spots, alerts_of))
+
+    @web.post("/api/practice")
+    def practice():
+        if body().get("on"):
+            return jsonify(app.practice.start())
+        app.practice.finish()
+        return jsonify(ok=True)
+
     @web.post("/api/monitoring")
     def monitoring():
         on = bool(body().get("on"))
@@ -157,6 +187,14 @@ def create_server(app: App):
             where.append("authorized=0")
         elif a.get("flag") == "integrity":
             where.append("integrity IN ('MISMATCH','CHANGED')")
+        # Both ends of a route on the map. Compared as prefixes, so wildcard characters in a path are harmless.
+        for name, col in (("from", "src"), ("to", "dst")):
+            if a.get(name):
+                p = a[name].rstrip("\\/") + os.sep
+                where.append(f"substr({col},1,?)=?"); args += [len(p), p]
+        if a.get("place"):
+            p = a["place"].rstrip("\\/") + os.sep
+            where.append("(substr(src,1,?)=? OR substr(dst,1,?)=?)"); args += [len(p), p] * 2
         if a.get("q"):
             q = "%" + a["q"].replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
             where.append("(src LIKE ? ESCAPE '!' OR dst LIKE ? ESCAPE '!' OR process LIKE ? ESCAPE '!' OR user LIKE ? ESCAPE '!')")
@@ -178,6 +216,17 @@ def create_server(app: App):
             return jsonify(error="Event not found"), 404
         ev["alerts"] = db.all("SELECT a.id,a.title,a.severity FROM alerts a JOIN alert_events x ON x.alert_id=a.id WHERE x.event_id=?", (eid,))
         return jsonify(ev)
+
+    @web.get("/api/events/<int:eid>/journey")
+    def event_journey(eid):
+        ev = db.one("SELECT * FROM events WHERE id=?", (eid,))
+        if not ev:
+            return jsonify(error="Event not found"), 404
+
+        def lookup(paths):
+            marks = ",".join("?" * len(paths))
+            return db.all(f"SELECT * FROM events WHERE type<>'ACCESS' AND (src IN ({marks}) OR dst IN ({marks})) ORDER BY id LIMIT 60", (*paths, *paths))
+        return jsonify(events=journeys.journey(ev, lookup))
 
     @web.get("/api/events.csv")
     def events_csv():
