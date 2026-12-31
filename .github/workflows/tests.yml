@@ -1,0 +1,53 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.10", "3.13"]
+        exclude:
+          - os: ubuntu-latest
+            python: "3.10"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m pytest -v
+
+  # Runs the real program on Windows, performs real file operations and keeps what it recorded.
+  evidence:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt playwright
+      - name: Record practice transfers
+        shell: pwsh
+        run: |
+          $app = Start-Process python -ArgumentList "run.py","--no-browser","--data","practice-data" -PassThru -NoNewWindow
+          Start-Sleep 5
+          python tools/exercise.py --folder "C:\MonitorPractice" --save evidence
+          if ($LASTEXITCODE) { exit 1 }
+          python tools/screenshots.py --save evidence/screenshots
+          if ($LASTEXITCODE) { exit 1 }
+          Stop-Process -Id $app.Id
+          if (Test-Path practice-data/monitor.log) { Get-Content practice-data/monitor.log }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: evidence
+          path: evidence
