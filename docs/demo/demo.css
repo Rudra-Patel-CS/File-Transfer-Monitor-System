@@ -1,0 +1,13 @@
+/* Only for the public demo. The rest of the look comes from the real dashboard's style.css. */
+body{grid-template-rows:auto 1fr}
+.demo-bar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;justify-content:space-between;padding:9px 20px;background:var(--wash);border-bottom:1px solid var(--line);font-size:13px}
+.demo-bar a{white-space:nowrap}
+.demo-note{margin-top:14px;padding:12px 8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
+.prose>*{max-width:72ch}.prose p+p,.prose p+ul,.prose p+ol{margin-top:8px}.prose ul,.prose ol{padding-left:20px}.prose li{margin:4px 0}
+.diagram{display:block;width:100%;max-width:900px;height:auto;background:#fff;border-radius:6px;margin-top:12px}
+a.btn{text-decoration:none;color:inherit}a.btn.primary{color:var(--accent-ink)}
+@media(max-width:760px){
+  body{grid-template-rows:auto auto 1fr}
+  .demo-bar{padding:9px 16px}
+  .demo-note{display:none}
+}
