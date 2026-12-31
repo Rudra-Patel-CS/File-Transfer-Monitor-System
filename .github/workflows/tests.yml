@@ -51,3 +51,48 @@ jobs:
         with:
           name: evidence
           path: evidence
+
+  # Builds the one-file Windows program and uses it like a new user, without Python on its path.
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt pyinstaller==6.22.3 pillow
+      - run: python -m PyInstaller packaging/app.spec
+      - name: Use the finished program
+        run: python -X utf8 tools/check_package.py dist/FileTransferMonitor.exe
+      - name: Scan it with Microsoft Defender
+        shell: pwsh
+        run: |
+          $scan = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe","$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($scan) { & $scan -Scan -ScanType 3 -File "$pwd\dist\FileTransferMonitor.exe" -DisableRemediation; "Defender exit code: $LASTEXITCODE" } else { "Defender is not on this machine" }
+          Get-Item dist/FileTransferMonitor.exe | Select-Object Length
+          exit 0
+      - uses: actions/upload-artifact@v5
+        with:
+          name: program
+          path: dist/FileTransferMonitor.exe
+
+  # A new version number in ftms/__init__.py becomes a new download, once every check has passed.
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, evidence, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: program
+      - run: |
+          version=v$(sed -n 's/__version__ = "\(.*\)"/\1/p' ftms/__init__.py)
+          if gh release view "$version" >/dev/null 2>&1; then echo "$version is already published"; exit 0; fi
+          { cat packaging/release-notes.md; printf '\nSHA-256 of the file: `%s`\n' "$(sha256sum FileTransferMonitor.exe | cut -d' ' -f1)"; } > notes.md
+          gh release create "$version" FileTransferMonitor.exe --target "$GITHUB_SHA" --title "File Transfer Monitor ${version#v}" --notes-file notes.md

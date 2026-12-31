@@ -17,6 +17,17 @@ except ImportError as e:
     sys.exit(f"A package is missing ({e.name}). Run: python -m pip install -r requirements.txt")
 
 
+def start(data, port):
+    """Start monitoring and return the app and its web server, which still has to be run."""
+    os.makedirs(data, exist_ok=True)
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(levelname)s %(message)s", handlers=[
+        logging.handlers.RotatingFileHandler(os.path.join(data, "monitor.log"), maxBytes=1_000_000, backupCount=3, encoding="utf-8")])
+    app = App(data)
+    server = serve(create_server(app), host="127.0.0.1", port=port, threads=8)
+    app.start()
+    return app, server
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     p = argparse.ArgumentParser(description=__doc__)
@@ -29,12 +40,7 @@ def main():
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", a.port)) == 0:
             sys.exit(f"Port {a.port} is in use. The monitor may already be running at {url}. Otherwise use --port 8766.")
-    os.makedirs(a.data, exist_ok=True)
-    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(levelname)s %(message)s", handlers=[
-        logging.handlers.RotatingFileHandler(os.path.join(a.data, "monitor.log"), maxBytes=1_000_000, backupCount=3, encoding="utf-8")])
-    app = App(a.data)
-    server = serve(create_server(app), host="127.0.0.1", port=a.port, threads=8)
-    app.start()
+    app, server = start(a.data, a.port)
     print(f"Secure File Transfer Monitor is running at {url}\nPress Ctrl+C to stop.", flush=True)
     if not a.no_browser:
         threading.Timer(0.8, webbrowser.open, (url,)).start()

@@ -83,7 +83,7 @@ def create_server(app: App):
         code = getattr(e, "code", 500)
         if code == 500:
             log.exception("request failed")
-        return jsonify(error="Not found" if code == 404 else "Something went wrong. See data/monitor.log." if code == 500 else str(e)), code
+        return jsonify(error="Not found" if code == 404 else f"Something went wrong. See {os.path.join(app.data_dir, 'monitor.log')}." if code == 500 else str(e)), code
 
     def body():
         data = request.get_json(silent=True)
