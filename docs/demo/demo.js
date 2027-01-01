@@ -124,13 +124,8 @@ window.FTMS_DEMO = { menu: [["get", "Get the program", "downloads"], ["about", "
         }
       } catch (e) { return json({ error: e.message }, 400); }
       const a = /^alerts\/\d+$/.test(path) && d.alerts.find(x => x.id === id);
-<<<<<<< HEAD
       if (!a) return json({ error: "This is a recorded demo. Get the program to use this on your own PC." }, 400);
-      Object.assign(a, JSON.parse(options.body)); edits++;
-=======
-      if (!a) return json({ error: "This is a recorded demo. Install the program to use this." }, 400);
       Object.assign(a, body); edits++;
->>>>>>> d7885fa (Allow connecting any AI provider key in Settings and live demo)
       return json({ ok: true });
     }
     if (path === "status") return json({ running: true, version: d.version, open_alerts: d.alerts.filter(a => a.status === "open").length, latest_alert: null, change: edits, scanning: false, ai: !!aiKey() });
@@ -165,21 +160,47 @@ window.FTMS_DEMO = { menu: [["get", "Get the program", "downloads"], ["about", "
   // app.js has run by now but has not drawn anything yet, because every answer waits for pageReady.
   document.addEventListener("DOMContentLoaded", () => {
     const link = (href, text, cls = "btn") => h("a", { class: cls, href, target: "_blank", rel: "noreferrer" }, text);
-    VIEWS.get = async () => [head("downloads", "Get the program", "One file (26 MB) for Windows 10 and 11. Nothing else to install."),
-      h("section", { class: "rule" }, h("a", { class: "btn yellow", href: PROGRAM }, icon("downloads"), "Download for Windows"),
-        h("ol", { class: "todo" },
-          h("li", {}, "Open the downloaded file, FileTransferMonitor.exe. The first start can take a few seconds."),
-          h("li", {}, "If Windows says it protected your PC, choose More info, then Run anyway. The reason is explained below."),
-          h("li", {}, "The dashboard opens in your browser. Press “Start a practice run” to see an alert, then choose the folders to watch."),
-          h("li", {}, "Keep the small window open or minimized. To stop the monitor, close it.")),
-        h("p", { class: "soft" }, "On a phone? Open this page on a Windows PC instead. The program does not run on phones or Macs.")),
+    const compareTable = () => h("div", { class: "cmp-wrap" },
+      h("table", { class: "cmp" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Capability"), h("th", {}, "Live Website (GitHub Pages)"), h("th", {}, "Installed App (start.bat / run.py / .exe)"))),
+        h("tbody", {},
+          [
+            ["View Map, Replay, Alerts, History, File Checks", "✅ Works (shows recorded test activity)", "✅ Works (shows live activity on your PC)"],
+            ["Export Reports (PDF, HTML, CSV, JSON)", "✅ Downloads the recorded sample report", "✅ Generates new reports from your PC’s real logs"],
+            ["AI Assistant (Groq / OpenAI / OpenRouter / Gemini)", "✅ Works (paste any key in Settings / Ask)", "✅ Works (paste any key in Settings / Ask)"],
+            ["Watch real folders on your PC", "❌ Not possible in a browser", "✅ Yes (via watchdog)"],
+            ["Detect real USB drives, network shares, cloud folders", "❌ Not possible in a browser", "✅ Yes (via Windows APIs + psutil)"],
+            ["Compute real SHA-256 / MD5 hashes & detect tampering", "❌ Not possible in a browser", "✅ Yes (via hashlib)"]
+          ].map(([cap, web, app]) => h("tr", {}, h("td", {}, cap), h("td", {}, web), h("td", {}, app))))));
+    const openOnPc = () => h("section", { class: "rule" },
+      h("h2", {}, "Open on your PC for real investigation"),
+      h("p", {}, "Because browsers cannot monitor local folders, USB drives, or running processes, run the app on your own Windows PC to inspect real files and devices."),
+      h("div", { class: "row" }, h("a", { class: "btn yellow", href: PROGRAM }, icon("downloads"), "Download for Windows (.exe)"), link(REPO, "Get source code (GitHub)", "btn")),
+      h("h3", {}, "Option 1 — Run with Python + start.bat (works even with Smart App Control ON)"),
+      h("ol", { class: "todo" },
+        h("li", {}, "Install ", link("https://www.python.org/downloads/", "Python 3.10 or newer", ""), " and tick “Add python.exe to PATH”."),
+        h("li", {}, "Clone or download the repository ZIP from GitHub and extract it."),
+        h("li", {}, "Double-click start.bat (or run ", h("code", {}, ".venv\\Scripts\\python.exe run.py"), " in the project folder)."),
+        h("li", {}, "Your browser opens ", h("code", {}, "http://127.0.0.1:8765"), " watching your real PC.")),
+      h("h3", {}, "Option 2 — Single Windows file (FileTransferMonitor.exe)"),
+      h("ol", { class: "todo" },
+        h("li", {}, "Open the downloaded file, FileTransferMonitor.exe. The first start can take a few seconds."),
+        h("li", {}, "If Windows says it protected your PC, choose More info, then Run anyway."),
+        h("li", {}, "The dashboard opens in your browser. Press “Start a practice run” to see an alert, then add the folders you want to watch."),
+        h("li", {}, "Keep the small window open or minimized. To stop the monitor, close it.")),
+      h("p", { class: "soft" }, "On a phone? Open this page on a Windows PC instead. Real monitoring runs only on your own computer."));
+    VIEWS.get = async () => [head("downloads", "Get the program", "Compare the live website with the desktop app, then open it on your PC for real investigation."),
+      h("section", { class: "rule" }, h("h2", {}, "Live website vs. installed app"), compareTable()),
+      openOnPc(),
       h("section", { class: "rule" }, h("h2", {}, "Why does Windows warn me?"), h("p", {}, "Windows warns about programs that do not carry a paid signing certificate, and this student project has none. Your browser may also ask whether to keep the file. Continue only if you got the file from this page and trust it. The ", link(REPO, "source code", ""), " is public."),
-        h("p", {}, "Some Windows 11 PCs have Smart App Control turned on. It blocks unsigned programs and offers no Run anyway button. On a work or school PC, ask the person who looks after it.")),
+        h("p", {}, "Some Windows 11 PCs have Smart App Control turned on. It blocks unsigned .exe files and offers no Run anyway button. In that case, use Option 1 (Python + start.bat) above—python.exe from python.org is officially signed.")),
       h("section", { class: "rule" }, h("h2", {}, "What stays on your PC"), h("p", {}, "The program watches only the PC it runs on. Your history and settings stay there, and nobody else can see them. The AI assistant is optional and uses your own API key."),
         h("p", {}, "To remove it, close it and delete the file. To remove the history too, delete the FileTransferMonitor folder: paste %LOCALAPPDATA% into the File Explorer address bar to find it."))];
     VIEWS.about = async () => [head("file", "About this project", "Secure File Transfer Monitoring System"),
       h("section", { class: "rule" }, h("p", {}, "A program for Windows that watches folders, USB drives, shared network folders and cloud folders. It records every copy, move, change and delete, compares each file’s fingerprint before and after, and tells you when a sensitive file goes somewhere it should not."),
         h("div", { class: "row" }, link("Project-Documentation.pdf", "Documentation (PDF)", "btn primary"), link("Presentation.pptx", "Presentation"), link("evidence/sample-audit-report.pdf", "Sample report"), link(REPO, "Source code"))),
+      h("section", { class: "rule" }, h("h2", {}, "Live website vs. installed app"), compareTable(),
+        h("div", { class: "row" }, h("a", { class: "btn primary", href: "#get" }, "Open on your PC for real investigation"))),
       h("section", { class: "rule" }, h("h2", {}, "Try these"), h("ol", { class: "todo" },
         h("li", {}, "On the ", h("a", { href: "#map" }, "map"), ", press “Replay what happened”."),
         h("li", {}, "In ", h("a", { href: "#check" }, "To check"), ", open “A sensitive file was copied to a cloud folder”. A payroll file was renamed holiday-photos.csv, and the program still knew what it was."),

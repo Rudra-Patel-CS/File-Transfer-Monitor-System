@@ -2,4 +2,9 @@
 .demo-bar{display:flex;flex-wrap:wrap;gap:2px 20px;align-items:baseline;justify-content:space-between;padding:9px 20px 6px;background:var(--sign);color:var(--sign-ink);font-size:15px}
 .demo-bar a{color:var(--yellow);white-space:nowrap}.demo-bar a+a{margin-left:18px}
 .diagram{display:block;width:100%;max-width:900px;height:auto;background:#fff}
-@media(max-width:700px){.demo-bar{padding:8px 14px 5px;font-size:14px}}
+.cmp-wrap{overflow-x:auto;margin:10px 0}
+.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp th,.cmp td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line, #d8dde3);vertical-align:top}
+.cmp th{font-weight:700;background:var(--soft-bg, rgba(127,127,127,.08))}
+.cmp tr:last-child td{border-bottom:0}
+@media(max-width:700px){.demo-bar{padding:8px 14px 5px;font-size:14px}.cmp{font-size:14px}.cmp th,.cmp td{padding:8px}}
