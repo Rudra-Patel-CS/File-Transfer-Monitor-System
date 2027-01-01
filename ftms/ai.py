@@ -12,7 +12,7 @@ PROVIDERS = {
     "groq": {"label": "Groq", "base": "https://api.groq.com/openai/v1", "default_model": "openai/gpt-oss-120b", "url": "https://console.groq.com/keys"},
     "openai": {"label": "OpenAI", "base": "https://api.openai.com/v1", "default_model": "gpt-4o-mini", "url": "https://platform.openai.com/api-keys"},
     "openrouter": {"label": "OpenRouter", "base": "https://openrouter.ai/api/v1", "default_model": "openai/gpt-4o-mini", "url": "https://openrouter.ai/keys"},
-    "gemini": {"label": "Google Gemini", "base": "https://generativelanguage.googleapis.com/v1beta/openai", "default_model": "gemini-2.5-flash", "url": "https://aistudio.google.com/apikey"},
+    "gemini": {"label": "Google Gemini", "base": "https://generativelanguage.googleapis.com/v1beta/openai", "default_model": "gemini-3.5-flash-lite", "url": "https://aistudio.google.com/apikey"},
 }
 SERVICE = "SecureFileTransferMonitor"
 NOT_CHAT = ("whisper", "orpheus", "prompt-guard", "safeguard", "tts", "embed", "imagen", "veo", "aqa", "bison", "gecko", "robotics", "computer-use", "antigravity")
@@ -186,13 +186,51 @@ class Assistant:
         if models:
             pick = next((m for m in models if m == preferred or m.endswith("/" + preferred)), None)
             if not pick and prov == "gemini":
-                pick = next((m for m in models if "gemini" in m.lower() and "flash" in m.lower()), None)
-                if not pick:
-                    pick = next((m for m in models if "gemini" in m.lower()), None)
+                flashes = sorted((m for m in models if "gemini" in m.lower() and "flash" in m.lower()), reverse=True)
+                pick = flashes[0] if flashes else next((m for m in reversed(models) if "gemini" in m.lower()), None)
             self.db.set_setting("ai_model", pick or models[0])
         else:
             self.db.set_setting("ai_model", preferred)
         return models
+
+    def _chat_with_fallback(self, body, user_msg, history):
+        try:
+            return self._call("POST", "/chat/completions", json=body)
+        except AIError as e:
+            msg = str(e).lower()
+            if "developer instruction is not enabled" in msg:
+                body["messages"] = [*history, {"role": "user", "content": f"{SYSTEM}\n\n{user_msg}"}]
+                return self._call("POST", "/chat/completions", json=body)
+            if "(404)" not in msg and "no longer available" not in msg and "not found" not in msg:
+                raise
+            cands = []
+            suggested = re.findall(r"(models/[A-Za-z0-9._\-]+)", str(e))
+            cands.extend(suggested)
+            try:
+                avail = self.models()
+                cands.extend(sorted((m for m in avail if "flash" in m.lower()), reverse=True))
+                cands.extend(reversed(avail))
+            except AIError:
+                pass
+            seen = {body["model"]}
+            for cand in cands:
+                if cand in seen:
+                    continue
+                seen.add(cand)
+                body["model"] = cand
+                try:
+                    out = self._call("POST", "/chat/completions", json=body)
+                    self.db.set_setting("ai_model", cand)
+                    return out
+                except AIError as e2:
+                    if "developer instruction is not enabled" in str(e2).lower():
+                        body["messages"] = [*history, {"role": "user", "content": f"{SYSTEM}\n\n{user_msg}"}]
+                        out = self._call("POST", "/chat/completions", json=body)
+                        self.db.set_setting("ai_model", cand)
+                        return out
+                if len(seen) >= 5:
+                    break
+            raise
 
     def ask(self, task, data, history=()):
         if self.redacting:
@@ -204,13 +242,7 @@ class Assistant:
         }
         if "gpt-oss" in self.model:
             body["reasoning_effort"] = "low"
-        try:
-            out = self._call("POST", "/chat/completions", json=body)
-        except AIError as e:
-            if "developer instruction is not enabled" not in str(e).lower():
-                raise
-            body["messages"] = [*history, {"role": "user", "content": f"{SYSTEM}\n\n{user_msg}"}]
-            out = self._call("POST", "/chat/completions", json=body)
+        out = self._chat_with_fallback(body, user_msg, history)
         try:
             text = out["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError):
