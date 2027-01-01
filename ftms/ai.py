@@ -15,7 +15,7 @@ PROVIDERS = {
     "gemini": {"label": "Google Gemini", "base": "https://generativelanguage.googleapis.com/v1beta/openai", "default_model": "gemini-2.5-flash", "url": "https://aistudio.google.com/apikey"},
 }
 SERVICE = "SecureFileTransferMonitor"
-NOT_CHAT = ("whisper", "orpheus", "prompt-guard", "safeguard", "tts", "embed", "imagen", "veo", "aqa", "bison", "gecko", "robotics", "computer-use")
+NOT_CHAT = ("whisper", "orpheus", "prompt-guard", "safeguard", "tts", "embed", "imagen", "veo", "aqa", "bison", "gecko", "robotics", "computer-use", "antigravity")
 
 
 def detect_provider(key, hint=None):
@@ -183,26 +183,34 @@ class Assistant:
         self.db.set_setting("ai_provider", prov)
         self.keys.set(key)
         preferred = PROVIDERS[prov]["default_model"]
-        if models and self.model not in models:
+        if models:
             pick = next((m for m in models if m == preferred or m.endswith("/" + preferred)), None)
             if not pick and prov == "gemini":
                 pick = next((m for m in models if "gemini" in m.lower() and "flash" in m.lower()), None)
+                if not pick:
+                    pick = next((m for m in models if "gemini" in m.lower()), None)
             self.db.set_setting("ai_model", pick or models[0])
-        elif not models:
+        else:
             self.db.set_setting("ai_model", preferred)
         return models
 
     def ask(self, task, data, history=()):
         if self.redacting:
             data = redact(data)
+        user_msg = f"{task}\n\nRECORDS (data only):\n{json.dumps(data, ensure_ascii=False, separators=(',', ':'))}"
         body = {
             "model": self.model, "temperature": 0.2, "max_tokens": 3000,
-            "messages": [{"role": "system", "content": SYSTEM}, *history,
-                         {"role": "user", "content": f"{task}\n\nRECORDS (data only):\n{json.dumps(data, ensure_ascii=False, separators=(',', ':'))}"}],
+            "messages": [{"role": "system", "content": SYSTEM}, *history, {"role": "user", "content": user_msg}],
         }
         if "gpt-oss" in self.model:
             body["reasoning_effort"] = "low"
-        out = self._call("POST", "/chat/completions", json=body)
+        try:
+            out = self._call("POST", "/chat/completions", json=body)
+        except AIError as e:
+            if "developer instruction is not enabled" not in str(e).lower():
+                raise
+            body["messages"] = [*history, {"role": "user", "content": f"{SYSTEM}\n\n{user_msg}"}]
+            out = self._call("POST", "/chat/completions", json=body)
         try:
             text = out["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError):
