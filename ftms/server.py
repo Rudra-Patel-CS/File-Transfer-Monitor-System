@@ -109,7 +109,7 @@ def create_server(app: App):
                        open_alerts=db.scalar("SELECT COUNT(*) FROM alerts WHERE status='open'"),
                        critical=db.scalar("SELECT COUNT(*) FROM alerts WHERE status='open' AND severity='critical'"),
                        last_event=db.scalar("SELECT MAX(id) FROM events") or 0, latest_alert=latest,
-                       change=db.scalar("SELECT COUNT(*) FROM audit_log"),
+                       change=db.scalar("SELECT MAX(id) FROM audit_log") or 0,
                        scanning=any(s["state"] == "scanning" for s in list(monitor.status.values())),
                        ai=ai.keys.describe()["configured"])
 

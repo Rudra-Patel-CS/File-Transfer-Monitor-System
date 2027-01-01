@@ -753,7 +753,7 @@ async function render(quiet) {
   if (fresh) { drawer.close(); modal.close(); }
   mark(); player?.stop();
   try {
-    if (!places.length && name !== "map") places = (await api("locations")).locations;
+    if (!places.length && ["check", "history", "places"].includes(name)) places = (await api("locations")).locations;
     const parts = (await VIEWS[name]()).flat(9).filter(Boolean);
     if (mine !== turn) return;
     main.className = "at-" + name; main.replaceChildren(...parts);
