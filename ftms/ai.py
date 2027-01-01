@@ -12,10 +12,10 @@ PROVIDERS = {
     "groq": {"label": "Groq", "base": "https://api.groq.com/openai/v1", "default_model": "openai/gpt-oss-120b", "url": "https://console.groq.com/keys"},
     "openai": {"label": "OpenAI", "base": "https://api.openai.com/v1", "default_model": "gpt-4o-mini", "url": "https://platform.openai.com/api-keys"},
     "openrouter": {"label": "OpenRouter", "base": "https://openrouter.ai/api/v1", "default_model": "openai/gpt-4o-mini", "url": "https://openrouter.ai/keys"},
-    "gemini": {"label": "Google Gemini", "base": "https://generativelanguage.googleapis.com/v1beta/openai", "default_model": "gemini-2.0-flash", "url": "https://aistudio.google.com/apikey"},
+    "gemini": {"label": "Google Gemini", "base": "https://generativelanguage.googleapis.com/v1beta/openai", "default_model": "gemini-2.5-flash", "url": "https://aistudio.google.com/apikey"},
 }
 SERVICE = "SecureFileTransferMonitor"
-NOT_CHAT = ("whisper", "orpheus", "prompt-guard", "safeguard", "tts", "embed")
+NOT_CHAT = ("whisper", "orpheus", "prompt-guard", "safeguard", "tts", "embed", "imagen", "veo", "aqa", "bison", "gecko", "robotics", "computer-use")
 
 
 def detect_provider(key, hint=None):
@@ -153,8 +153,11 @@ class Assistant:
             except ValueError:
                 raise AIError(f"{label} sent an answer that could not be read.") from None
         try:
-            message = r.json()["error"]["message"]
-        except (ValueError, KeyError, TypeError):
+            err = r.json()
+            if isinstance(err, list) and err:
+                err = err[0]
+            message = err["error"]["message"]
+        except (ValueError, KeyError, TypeError, IndexError):
             message = ""
         if r.status_code == 401:
             raise AIError(f"{label} rejected this API key. Check that the key and provider match.")
@@ -181,7 +184,10 @@ class Assistant:
         self.keys.set(key)
         preferred = PROVIDERS[prov]["default_model"]
         if models and self.model not in models:
-            self.db.set_setting("ai_model", preferred if preferred in models else models[0])
+            pick = next((m for m in models if m == preferred or m.endswith("/" + preferred)), None)
+            if not pick and prov == "gemini":
+                pick = next((m for m in models if "gemini" in m.lower() and "flash" in m.lower()), None)
+            self.db.set_setting("ai_model", pick or models[0])
         elif not models:
             self.db.set_setting("ai_model", preferred)
         return models
@@ -190,7 +196,7 @@ class Assistant:
         if self.redacting:
             data = redact(data)
         body = {
-            "model": self.model, "temperature": 0.2, "max_completion_tokens": 3000,
+            "model": self.model, "temperature": 0.2, "max_tokens": 3000,
             "messages": [{"role": "system", "content": SYSTEM}, *history,
                          {"role": "user", "content": f"{task}\n\nRECORDS (data only):\n{json.dumps(data, ensure_ascii=False, separators=(',', ':'))}"}],
         }
