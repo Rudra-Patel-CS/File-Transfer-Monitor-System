@@ -500,7 +500,7 @@ async function check() {
       h("section", { class: "answer" }, h("label", { for: "note" }, "Add a note (optional)"), note, h("div", { class: "row" }, a.status === "open"
         ? [act([icon("ok"), "This was expected"], () => move("false_positive", "Marked as expected"), "btn"), act("I have dealt with it", () => move("resolved", "Marked as dealt with"), "btn primary"), target ? real(act("Approve this place", async () => approve(a, target, note.value), "btn")) : null, rows.length > 1 ? h("button", { class: "btn quiet", onclick: () => pick(rows[(i + 1) % rows.length].id) }, "Skip for now") : null]
         : [tag(a.status === "resolved" ? "Dealt with" : "Expected", "ok"), act("Open it again", async () => { await setAlert(a, "open", note.value); openAlert(a.id); redraw(); })])),
-      DEMO ? null : h("section", {}, h("div", { class: "between" }, h("h3", {}, "Want more help?"), state.ai ? act("Ask AI to explain", async () => { ai.replaceChildren(md((await api("ai/alert/" + a.id, {})).text), h("p", { class: "soft" }, "Written by AI from the events below. Check it before you act.")); }, "btn small", "Asking Groq…") : h("a", { href: "#settings" }, "Connect the AI assistant")), ai),
+      h("section", {}, h("div", { class: "between" }, h("h3", {}, "Want more help?"), state.ai ? act("Ask AI to explain", async () => { ai.replaceChildren(md((await api("ai/alert/" + a.id, {})).text), h("p", { class: "soft" }, "Written by AI from the events below. Check it before you act.")); }, "btn small", "Asking AI…") : h("a", { href: "#settings" }, "Connect the AI assistant")), ai),
       h("details", { open: detailed() }, h("summary", {}, `The ${many(a.events.length, "event")} behind this${a.count > a.events.length ? ` (of ${num(a.count)})` : ""}`), logbook(a.events), h("p", { class: "soft" }, `Recorded as alert ${a.id}: ${a.title}. ${a.detail}`))))];
 }
 function approve(a, path, note) {
@@ -590,15 +590,26 @@ async function ask() {
   return [head("ask", "Ask", "Answers are written by AI from your own logbook. Check important ones in History.", talk.length ? h("button", { class: "btn", onclick: () => { talk = []; redraw(); } }, "Start over") : null),
     h("section", { class: "make" }, log, h("form", { class: "ask", onsubmit: e => { e.preventDefault(); send(input.value); } }, input, h("button", { class: "btn primary" }, "Ask")))];
 }
+const AI_PROVIDERS = { groq: "Groq", openai: "OpenAI", openrouter: "OpenRouter", gemini: "Google Gemini" };
 function keyForm(done) {
-  const key = h("input", { type: "password", id: "groq", autocomplete: "off", spellcheck: "false", placeholder: "gsk_…" }), msg = h("p", { class: "error", role: "alert" });
+  const provider = h("select", { id: "ai-provider", "aria-label": "AI provider" },
+    h("option", { value: "auto" }, "Auto-detect from key"),
+    ...Object.entries(AI_PROVIDERS).map(([v, t]) => h("option", { value: v }, t)));
+  const key = h("input", { type: "password", id: "groq", autocomplete: "off", spellcheck: "false", placeholder: "Paste your API key (gsk_…, sk-…, AIza…)" }), msg = h("p", { class: "error", role: "alert" });
   return h("form", { class: "field", onsubmit: async e => {
     e.preventDefault(); const b = e.target.querySelector("button"); b.disabled = true; b.textContent = "Checking…"; msg.textContent = "";
-    try { await api("ai/key", { key: key.value }); key.value = ""; await poll(); toast("The AI assistant is connected"); done(); } catch (x) { msg.textContent = x.message; }
+    try { await api("ai/key", { key: key.value, provider: provider.value }); key.value = ""; await poll(); toast("The AI assistant is connected"); done(); } catch (x) { msg.textContent = x.message; }
     b.disabled = false; b.textContent = "Connect";
-  } }, h("h2", {}, "Connect the AI assistant"), h("ol", { class: "todo" }, h("li", {}, "Open ", h("a", { href: "https://console.groq.com/keys", target: "_blank", rel: "noreferrer" }, "console.groq.com/keys"), " and sign in to Groq."), h("li", {}, "Create an API key and copy it."), h("li", {}, "Paste it here:")),
-    h("label", { for: "groq" }, "Groq API key"), h("div", { class: "row" }, key, h("button", { class: "btn primary" }, "Connect")), msg,
-    h("p", { class: "soft" }, "The key is checked with Groq, then kept in Windows Credential Manager or, if there is no credential store, only in memory. It is never written to a file. Everything else in this program works without it."));
+  } }, h("h2", {}, "Connect the AI assistant"),
+    h("p", { class: "soft" }, "Paste any supported API key below to connect your AI assistant immediately:"),
+    h("ol", { class: "todo" },
+      h("li", {}, h("a", { href: "https://console.groq.com/keys", target: "_blank", rel: "noreferrer" }, "Groq"), " (", "gsk_…", ")"),
+      h("li", {}, h("a", { href: "https://platform.openai.com/api-keys", target: "_blank", rel: "noreferrer" }, "OpenAI"), " (", "sk-…", ")"),
+      h("li", {}, h("a", { href: "https://openrouter.ai/keys", target: "_blank", rel: "noreferrer" }, "OpenRouter"), " (", "sk-or-…", ")"),
+      h("li", {}, h("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noreferrer" }, "Google Gemini"), " (", "AIza…", ")")),
+    h("label", { for: "ai-provider" }, "Provider"), provider,
+    h("label", { for: "groq" }, "API key"), h("div", { class: "row" }, key, h("button", { class: "btn primary" }, "Connect")), msg,
+    h("p", { class: "soft" }, DEMO ? "The key is checked directly with the AI provider and kept only in this browser tab (sessionStorage). It is never written to GitHub or any server." : "The key is checked with your AI provider, then kept in Windows Credential Manager or, if there is no credential store, only in memory. It is never written to a file. Everything else in this program works without it."));
 }
 
 // ---------------------------------------------------------------- set up: places, rules, settings
@@ -679,9 +690,9 @@ async function settings() {
     h("section", { class: "rule" }, h("h2", {}, "How this page looks"), h("div", { class: "row" }, h("span", { class: "lab" }, "Amount of detail"), seg([["", "Simple"], ["1", "Detailed"]], detailed() ? "1" : "", setDetail, "Amount of detail")),
       h("div", { class: "row" }, h("span", { class: "lab" }, "Colours"), seg([["light", "Light"], ["dark", "Dark"], ["", "Same as my PC"]], keep.get("theme") || "", v => { keep.set("theme", v); theme(); redraw(); }, "Theme"))),
     DEMO ? null : [h("section", { class: "rule" }, h("h2", {}, "Monitoring"), h("div", { class: "row" }, h("span", {}, state.running ? "The monitor is on and recording." : "The monitor is off."), state.running ? act("Turn it off", async () => confirmOff()) : act("Turn it on", async () => { await api("monitoring", { on: true }); await poll(); redraw(); }, "btn primary"))),
-      h("section", { class: "rule" }, h("h2", {}, "Pop-up messages"), h("div", { class: "row" }, h("span", {}, "Tell me on the desktop when something urgent or important happens"), !("Notification" in window) ? "Not supported" : Notification.permission === "granted" ? tag("On", "ok") : Notification.permission === "denied" ? h("span", { class: "soft" }, "Blocked in this browser’s site settings") : act("Turn on", async () => { await Notification.requestPermission(); redraw(); }))),
-      h("section", { class: "rule" }, a.configured ? [h("h2", {}, "AI assistant"), h("p", {}, `Connected with the key ending ${a.hint || "hidden"}, kept in ${a.stored_in}.`), h("div", { class: "row" }, h("span", {}, "Model"), model, act("Remove the key", async () => { await api("ai/forget", {}); await poll(); redraw(); }))] : keyForm(() => redraw()),
-        h("label", { class: "tick" }, h("input", { type: "checkbox", checked: a.redact, onchange: e => api("ai/options", { redact: e.target.checked }).catch(x => toast("That did not work", x.message)) }), h("span", {}, "Hide user names before sending", h("small", {}, "File names, paths and times go to Groq when you ask for something. The contents of your files never do."))))],
+      h("section", { class: "rule" }, h("h2", {}, "Pop-up messages"), h("div", { class: "row" }, h("span", {}, "Tell me on the desktop when something urgent or important happens"), !("Notification" in window) ? "Not supported" : Notification.permission === "granted" ? tag("On", "ok") : Notification.permission === "denied" ? h("span", { class: "soft" }, "Blocked in this browser’s site settings") : act("Turn on", async () => { await Notification.requestPermission(); redraw(); })))],
+    h("section", { class: "rule" }, a.configured ? [h("h2", {}, "AI assistant"), h("p", {}, `Connected to ${AI_PROVIDERS[a.provider] || a.provider || "Groq"} with the key ending ${a.hint || "hidden"}, kept in ${a.stored_in}.`), h("div", { class: "row" }, h("span", {}, "Model"), model, act("Remove the key", async () => { await api("ai/forget", {}); await poll(); redraw(); }))] : keyForm(() => redraw()),
+      h("label", { class: "tick" }, h("input", { type: "checkbox", checked: a.redact, onchange: e => api("ai/options", { redact: e.target.checked }).catch(x => toast("That did not work", x.message)) }), h("span", {}, "Hide user names before sending", h("small", {}, "File names, paths and times go to your connected AI provider when you ask for something. The contents of your files never do.")))),
     h("p", { class: "soft" }, `Version ${state.version}`)];
 }
 function setDetail(v) { keep.set("detail", v); tools(); redraw && redraw(); }

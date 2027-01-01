@@ -8,8 +8,28 @@ import requests
 
 BASE = "https://api.groq.com/openai/v1"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
+PROVIDERS = {
+    "groq": {"label": "Groq", "base": "https://api.groq.com/openai/v1", "default_model": "openai/gpt-oss-120b", "url": "https://console.groq.com/keys"},
+    "openai": {"label": "OpenAI", "base": "https://api.openai.com/v1", "default_model": "gpt-4o-mini", "url": "https://platform.openai.com/api-keys"},
+    "openrouter": {"label": "OpenRouter", "base": "https://openrouter.ai/api/v1", "default_model": "openai/gpt-4o-mini", "url": "https://openrouter.ai/keys"},
+    "gemini": {"label": "Google Gemini", "base": "https://generativelanguage.googleapis.com/v1beta/openai", "default_model": "gemini-2.0-flash", "url": "https://aistudio.google.com/apikey"},
+}
 SERVICE = "SecureFileTransferMonitor"
 NOT_CHAT = ("whisper", "orpheus", "prompt-guard", "safeguard", "tts", "embed")
+
+
+def detect_provider(key, hint=None):
+    if hint in PROVIDERS:
+        return hint
+    if key.startswith("gsk_"):
+        return "groq"
+    if key.startswith("sk-or-"):
+        return "openrouter"
+    if key.startswith("AIza"):
+        return "gemini"
+    if key.startswith("sk-"):
+        return "openai"
+    return "groq"
 
 SYSTEM = (
     "You are the analyst inside a file transfer monitoring tool used by a small security team. "
@@ -90,59 +110,76 @@ def redact(value):
 class Assistant:
     def __init__(self, db, keys=None, base=None):
         self.db, self.keys = db, keys or KeyStore()
-        self.base = base or BASE
+        self._fixed_base = base
         self.lock = threading.Lock()
 
     @property
+    def provider(self):
+        p = self.db.get_setting("ai_provider", "groq")
+        return p if p in PROVIDERS else "groq"
+
+    @property
+    def base(self):
+        return self._fixed_base or PROVIDERS[self.provider]["base"]
+
+    @property
     def model(self):
-        return self.db.get_setting("ai_model", DEFAULT_MODEL)
+        return self.db.get_setting("ai_model", PROVIDERS[self.provider]["default_model"])
 
     @property
     def redacting(self):
         return self.db.get_setting("ai_redact", True)
 
-    def _call(self, method, path, key=None, **kw):
+    def _call(self, method, path, key=None, base=None, **kw):
         key = key or self.keys.get()
         if not key:
-            raise AIError("Add your Groq API key in Settings first.")
+            raise AIError("Add your AI API key in Settings first.")
+        target = base or self.base
+        label = PROVIDERS.get(self.provider, {}).get("label", "AI provider")
         try:
-            r = requests.request(method, self.base + path, timeout=(10, 90),
+            r = requests.request(method, target + path, timeout=(10, 90),
                                  headers={"Authorization": f"Bearer {key}", "User-Agent": "file-transfer-monitor/1.0"}, **kw)
         except requests.Timeout:
-            raise AIError("Groq did not answer in time. Try again.") from None
+            raise AIError(f"{label} did not answer in time. Try again.") from None
         except requests.RequestException:
-            raise AIError("Could not reach Groq. Check the internet connection.") from None
+            raise AIError(f"Could not reach {label}. Check the internet connection.") from None
         if r.status_code == 200:
             try:
                 return r.json()
             except ValueError:
-                raise AIError("Groq sent an answer that could not be read.") from None
+                raise AIError(f"{label} sent an answer that could not be read.") from None
         try:
             message = r.json()["error"]["message"]
         except (ValueError, KeyError, TypeError):
             message = ""
         if r.status_code == 401:
-            raise AIError("Groq rejected this API key. Check it at console.groq.com/keys.")
+            raise AIError(f"{label} rejected this API key. Check that the key and provider match.")
         if r.status_code == 429:
             wait = r.headers.get("retry-after")
-            raise AIError("Your Groq rate limit is used up." + (f" Try again in {wait} seconds." if wait else " Try again shortly."))
+            raise AIError(f"Your {label} rate limit is used up." + (f" Try again in {wait} seconds." if wait else " Try again shortly."))
         if r.status_code == 413:
             raise AIError("That is too much log data for this model's limit. Ask about a shorter period.")
-        raise AIError(f"Groq returned an error ({r.status_code}). {message[:200].replace(key, '***')}".strip())
+        raise AIError(f"{label} returned an error ({r.status_code}). {message[:200].replace(key, '***')}".strip())
 
-    def models(self, key=None):
-        data = self._call("GET", "/models", key)
+    def models(self, key=None, base=None):
+        data = self._call("GET", "/models", key, base=base)
         ids = [m["id"] for m in data.get("data", []) if m.get("active", True)]
         return sorted(i for i in ids if not any(x in i.lower() for x in NOT_CHAT))
 
-    def connect(self, key):
+    def connect(self, key, provider=None):
         key = key.strip()
-        if not re.fullmatch(r"[A-Za-z0-9_\-]{20,200}", key):
-            raise AIError("That does not look like a Groq API key. Keys start with gsk_.")
-        models = self.models(key)
+        if not re.fullmatch(r"[A-Za-z0-9_\-\.]{16,300}", key):
+            raise AIError("That does not look like a valid API key.")
+        prov = detect_provider(key, provider if provider and provider != "auto" else None)
+        base = self._fixed_base or PROVIDERS[prov]["base"]
+        models = self.models(key, base=base)
+        self.db.set_setting("ai_provider", prov)
         self.keys.set(key)
+        preferred = PROVIDERS[prov]["default_model"]
         if models and self.model not in models:
-            self.db.set_setting("ai_model", DEFAULT_MODEL if DEFAULT_MODEL in models else models[0])
+            self.db.set_setting("ai_model", preferred if preferred in models else models[0])
+        elif not models:
+            self.db.set_setting("ai_model", preferred)
         return models
 
     def ask(self, task, data, history=()):

@@ -390,7 +390,7 @@ def create_server(app: App):
 
     @web.get("/api/ai")
     def ai_state():
-        return jsonify(**ai.keys.describe(), model=ai.model, redact=ai.redacting)
+        return jsonify(**ai.keys.describe(), provider=ai.provider, model=ai.model, redact=ai.redacting)
 
     @web.get("/api/ai/models")
     def ai_models():
@@ -398,9 +398,10 @@ def create_server(app: App):
 
     @web.post("/api/ai/key")
     def ai_key():
-        models = ai.connect(str(body().get("key", "")))
-        db.audit("ai_key_set", {"by": pf.session_user()})
-        return jsonify(models=models, model=ai.model, redact=ai.redacting, **ai.keys.describe())
+        d = body()
+        models = ai.connect(str(d.get("key", "")), d.get("provider"))
+        db.audit("ai_key_set", {"by": pf.session_user(), "provider": ai.provider})
+        return jsonify(models=models, provider=ai.provider, model=ai.model, redact=ai.redacting, **ai.keys.describe())
 
     @web.post("/api/ai/forget")
     def ai_forget():
