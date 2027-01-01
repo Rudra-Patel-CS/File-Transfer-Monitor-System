@@ -122,6 +122,10 @@ class Assistant:
     def base(self):
         return self._fixed_base or PROVIDERS[self.provider]["base"]
 
+    @base.setter
+    def base(self, value):
+        self._fixed_base = value
+
     @property
     def model(self):
         return self.db.get_setting("ai_model", PROVIDERS[self.provider]["default_model"])

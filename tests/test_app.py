@@ -131,7 +131,7 @@ def groq(lab, monkeypatch):
 
 def test_groq_key_is_checked_and_never_stored_in_files(groq):
     lab = groq
-    assert "Add your Groq API key" in lab.post("/api/ai/chat", {"question": "hi"}).json["error"]
+    assert "Add your AI API key" in lab.post("/api/ai/chat", {"question": "hi"}).json["error"]
     assert lab.post("/api/ai/key", {"key": "short"}).status_code == 502
     assert "rejected" in lab.post("/api/ai/key", {"key": "gsk_wrong_key_000000000000"}).json["error"]
     r = lab.post("/api/ai/key", {"key": "gsk_test_key_000000000000"})
