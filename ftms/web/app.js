@@ -7,7 +7,7 @@ const main = $("#main"), drawer = $("#drawer"), modal = $("#modal");
 let state = {}, view = "", redraw = null, lastAlert = null, places = [];
 
 // ---------------------------------------------------------------- helpers
-const SVG = ["svg", "path", "g", "circle"];
+const SVG = ["svg", "path", "g", "circle", "rect"];
 function h(tag, props, ...kids) {
   const svg = SVG.includes(tag), el = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -573,22 +573,45 @@ async function reports() {
 
 // ---------------------------------------------------------------- ask
 let talk = [];
+function botAvatar(busy) {
+  return h("svg", { class: "ai-bot" + (busy ? " thinking" : ""), viewBox: "0 0 40 40", "aria-hidden": "true" },
+    h("path", { d: "M20 4v5", stroke: "currentColor", "stroke-width": "2.4", "stroke-linecap": "round" }),
+    h("circle", { class: "bot-glow", cx: "20", cy: "4", r: "2.5", fill: "var(--yellow)" }),
+    h("rect", { x: "7", y: "10", width: "26", height: "22", rx: "6", fill: "var(--ink)" }),
+    h("rect", { x: "11", y: "15", width: "18", height: "9", rx: "3", fill: "var(--floor)" }),
+    h("circle", { class: "bot-eye", cx: "16", cy: "19.5", r: "1.8", fill: "var(--yellow)" }),
+    h("circle", { class: "bot-eye", cx: "24", cy: "19.5", r: "1.8", fill: "var(--yellow)" }),
+    h("path", { d: "M15 27h10", stroke: "var(--yellow)", "stroke-width": "2", "stroke-linecap": "round" }));
+}
 async function ask() {
-  if (!state.ai) return [head("ask", "Ask", "Ask questions about your files in your own words."), h("section", { class: "make" }, keyForm(() => redraw()))];
-  const log = h("div", { class: "chat" }), input = h("input", { type: "text", placeholder: "Type your question", "aria-label": "Question" });
-  const draw = busy => log.replaceChildren(...(talk.length ? talk.map(m => m.role === "user" ? h("div", { class: "msg me" }, m.content) : h("div", { class: "msg" + (m.error ? " error" : "") }, md(m.content))) : [h("div", {}, h("p", {}, "Try one of these:"),
-    h("div", { class: "picks" }, ["What should I look at first?", "Did any sensitive file leave this PC?", "Was any file tampered with?", "Summarize today for my manager"].map(q => h("button", { class: "pick", onclick: () => send(q) }, q))), h("p", { class: "soft" }, "It sees the last 7 days of totals, the latest events and the alerts. It cannot read your files or change anything."))]), busy ? h("div", { class: "msg soft" }, "Reading the logbook…") : "");
+  if (!state.ai) return [head("ask", "Ask", "Ask questions about your files in your own words."), h("section", { class: "make" }, botAvatar(false), keyForm(() => redraw()))];
+  const a = await api("ai");
+  const statusEl = h("span", { class: "soft" }, `Connected: ${AI_PROVIDERS[a.provider] || a.provider || "Groq"}${a.hint ? " (" + a.hint + ")" : ""} · Ready to inspect your logbook`);
+  const botEl = botAvatar(false);
+  const botBar = h("div", { class: "bot-bar" },
+    h("div", { class: "bot-id" }, botEl, h("div", {}, h("strong", {}, "Security Analyst Bot"), statusEl)),
+    h("div", { class: "row" },
+      h("button", { class: "btn small", onclick: () => openDialog(modal, "Change AI API key", keyForm(() => { modal.close(); redraw(); })) }, "Change API key"),
+      act("Disconnect", async () => { await api("ai/forget", {}); await poll(); redraw(); }, "btn small")));
+  const log = h("div", { class: "chat" }), input = h("input", { type: "text", placeholder: "Type your question…", "aria-label": "Question" });
+  const draw = busy => {
+    botEl.classList.toggle("thinking", !!busy);
+    statusEl.textContent = busy ? "Analyzing your logbook…" : `Connected: ${AI_PROVIDERS[a.provider] || a.provider || "Groq"}${a.hint ? " (" + a.hint + ")" : ""} · Ready to inspect your logbook`;
+    log.replaceChildren(...(talk.length ? talk.map(m => m.role === "user" ? h("div", { class: "msg me msg-in" }, m.content) : h("div", { class: "msg msg-in" + (m.error ? " error" : "") }, md(m.content))) : [h("div", { class: "msg-in" }, h("p", {}, "Try one of these:"),
+      h("div", { class: "picks" }, ["What should I look at first?", "Did any sensitive file leave this PC?", "Was any file tampered with?", "Summarize today for my manager"].map(q => h("button", { class: "pick", onclick: () => send(q) }, q))), h("p", { class: "soft" }, "It sees the last 7 days of totals, the latest events and the alerts. It cannot read your files or change anything."))]),
+      busy ? h("div", { class: "msg bot msg-in" }, h("span", { class: "typing", "aria-hidden": "true" }, h("i", {}), h("i", {}), h("i", {})), h("span", { class: "soft" }, "Reading the logbook…")) : "");
+  };
   async function send(q) {
     q = q.trim(); if (!q || send.busy) return;
     send.busy = true; input.value = "";
     const history = talk.filter(m => !m.error).map(({ role, content }) => ({ role, content }));
     talk.push({ role: "user", content: q }); draw(true);
     try { talk.push({ role: "assistant", content: (await api("ai/chat", { question: q, history })).text }); } catch (e) { talk.push({ role: "assistant", content: e.message, error: true }); }
-    send.busy = false; draw(); log.scrollIntoView({ block: "end" });
+    send.busy = false; draw(false); log.scrollIntoView({ block: "end" });
   }
-  draw();
+  draw(false);
   return [head("ask", "Ask", "Answers are written by AI from your own logbook. Check important ones in History.", talk.length ? h("button", { class: "btn", onclick: () => { talk = []; redraw(); } }, "Start over") : null),
-    h("section", { class: "make" }, log, h("form", { class: "ask", onsubmit: e => { e.preventDefault(); send(input.value); } }, input, h("button", { class: "btn primary" }, "Ask")))];
+    h("section", { class: "make" }, botBar, log, h("form", { class: "ask", onsubmit: e => { e.preventDefault(); send(input.value); } }, input, h("button", { class: "btn primary" }, "Ask")))];
 }
 const AI_PROVIDERS = { groq: "Groq", openai: "OpenAI", openrouter: "OpenRouter", gemini: "Google Gemini" };
 function keyForm(done) {
@@ -691,7 +714,7 @@ async function settings() {
       h("div", { class: "row" }, h("span", { class: "lab" }, "Colours"), seg([["light", "Light"], ["dark", "Dark"], ["", "Same as my PC"]], keep.get("theme") || "", v => { keep.set("theme", v); theme(); redraw(); }, "Theme"))),
     DEMO ? null : [h("section", { class: "rule" }, h("h2", {}, "Monitoring"), h("div", { class: "row" }, h("span", {}, state.running ? "The monitor is on and recording." : "The monitor is off."), state.running ? act("Turn it off", async () => confirmOff()) : act("Turn it on", async () => { await api("monitoring", { on: true }); await poll(); redraw(); }, "btn primary"))),
       h("section", { class: "rule" }, h("h2", {}, "Pop-up messages"), h("div", { class: "row" }, h("span", {}, "Tell me on the desktop when something urgent or important happens"), !("Notification" in window) ? "Not supported" : Notification.permission === "granted" ? tag("On", "ok") : Notification.permission === "denied" ? h("span", { class: "soft" }, "Blocked in this browser’s site settings") : act("Turn on", async () => { await Notification.requestPermission(); redraw(); })))],
-    h("section", { class: "rule" }, a.configured ? [h("h2", {}, "AI assistant"), h("p", {}, `Connected to ${AI_PROVIDERS[a.provider] || a.provider || "Groq"} with the key ending ${a.hint || "hidden"}, kept in ${a.stored_in}.`), h("div", { class: "row" }, h("span", {}, "Model"), model, act("Remove the key", async () => { await api("ai/forget", {}); await poll(); redraw(); }))] : keyForm(() => redraw()),
+    h("section", { class: "rule" }, a.configured ? [h("h2", {}, "AI assistant"), h("p", {}, `Connected to ${AI_PROVIDERS[a.provider] || a.provider || "Groq"} with the key ending ${a.hint || "hidden"}, kept in ${a.stored_in}.`), h("div", { class: "row" }, h("span", {}, "Model"), model, h("button", { class: "btn", onclick: () => openDialog(modal, "Change AI API key", keyForm(() => { modal.close(); redraw(); })) }, "Change API key"), act("Remove the key", async () => { await api("ai/forget", {}); await poll(); redraw(); }))] : keyForm(() => redraw()),
       h("label", { class: "tick" }, h("input", { type: "checkbox", checked: a.redact, onchange: e => api("ai/options", { redact: e.target.checked }).catch(x => toast("That did not work", x.message)) }), h("span", {}, "Hide user names before sending", h("small", {}, "File names, paths and times go to your connected AI provider when you ask for something. The contents of your files never do.")))),
     h("p", { class: "soft" }, `Version ${state.version}`)];
 }
